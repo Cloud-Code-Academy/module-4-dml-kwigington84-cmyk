@@ -17,7 +17,7 @@
  * The methods within this class serve as practical examples of different DML operations,
  * allowing developers to learn through practice and examples.
  *
- * @author Your Name
+ * @author TJ Wigington
  */
 
 
@@ -31,13 +31,19 @@ public with sharing class DMLOperations {
      */
     public static Id insertNewAccount() {
         // Create a new Account instance
+        Account testAcc = new Account();
 
         // Set some fields on the Account
+        testAcc.name = 'Test Account 1';
+        testAcc.website = 'www.testaccount.com';
+        testAcc.Active__c = 'Yes';
+        testAcc.AccountNumber = '3434a454g';
 
         // Insert the Account into the database
+        insert testAcc;
 
         // Return the Id of the newly created Account
-        return null;
+        return testAcc.Id;
     }
 
     /**
@@ -48,8 +54,10 @@ public with sharing class DMLOperations {
      */
     public static void createAccount(String name, String industry) {
         // Create a new Account and set the fields inline
+        Account testAcc2 = new Account(Name=name, Industry=industry);
 
         // Insert the Account
+        insert testAcc2;
     }
 
     
@@ -61,14 +69,19 @@ public with sharing class DMLOperations {
      */
     public static Id insertNewContact(Id accountId) {
         // Create a new Contact instance
+        Contact contact = new Contact(AccountId=accountId);
 
         // Set some fields on the Contact
+        contact.FirstName = 'Jon';
+        contact.LastName = 'Jinglheimer';
+        contact.Email = 'jjingleheimer@jjingleheimer.com';
         // Set the AccountId field to the given accountId
 
         // Insert the Contact into the database
+        insert contact;
 
         // Return the Id of the newly created Contact
-        return null;
+        return contact.Id;
     }
 
     /**
@@ -80,11 +93,15 @@ public with sharing class DMLOperations {
      */
     public static void updateContactLastName(Id contactId, String newLastName) {
         // Retrieve the Contact from the database
-        // [SELECT Id FROM Contact WHERE Id = :contactId]
+        Contact contact = [SELECT Id FROM Contact WHERE Id = :contactId];
+
 
         // Update the Contact's last name
+        contact.LastName = newLastName;
+
 
         // Update the Contact in the database
+        update contact;
     }
 
     /**
@@ -96,11 +113,13 @@ public with sharing class DMLOperations {
      */
     public static void updateOpportunityStage(Id oppId, String newStage) {
         // Retrieve the Opportunity from the database
-        // [SELECT Id FROM Opportunity WHERE Id = :oppId]
+        Opportunity opp = [SELECT Id FROM Opportunity WHERE Id = :oppId];
 
         // Update the Opportunity's stage
+        opp.StageName = newStage;
 
         // Update the Opportunity in the database
+        update opp;
     }
 
     /**
@@ -113,9 +132,13 @@ public with sharing class DMLOperations {
      */
     public static void updateAccountFields(Id accountId, String newName, String newIndustry) {
         // Query the account
-        // [SELECT Id FROM Account WHERE Id = :accountId]
+        Account acc = [SELECT Id FROM Account WHERE Id = :accountId];
 
         // Update the Account with the given Id with the new name and industry
+        acc.Name = newName;
+        acc.Industry = newIndustry;
+
+        update acc;
     }
 
 
@@ -132,7 +155,13 @@ public with sharing class DMLOperations {
             // Set the Opportunity's Stage to Qualification
             // Set the Opportunity's Close Date to 3 months from today
             // Set the Opportunity's Amount to 50000
+            for (Opportunity o : opportunities) {
+                o.StageName = 'Qualification';
+                o.CloseDate = Date.Today().addMonths(3);
+                o.Amount = 50000;
+            }
         // Upsert the opportunities List so that records are either updated or created
+        upsert opportunities;
     }
 
     /**
@@ -146,9 +175,19 @@ public with sharing class DMLOperations {
      * @param oppNames The list of Opportunity names.
      */
     public static void upsertOpportunities(String accountName, List<String> oppNames) {
+        List<Opportunity> oppList = new List<Opportunity>();
+        Account acc = new Account(Name=accountName);
+        upsert acc;
         // Loop through each Opportunity name
             // Create an Opportunity with the given name
             // Add the Opportunity to the list
+            for (String oName : oppNames) {
+                Opportunity opp = new Opportunity(AccountId=acc.Id, Name=oName);
+                opp.StageName = 'Prospecting';
+                opp.CloseDate = Date.Today().addMonths(4);
+                oppList.add(opp);
+            }
+            upsert oppList;
     }
     
     /**
@@ -162,13 +201,20 @@ public with sharing class DMLOperations {
 	public static Account upsertAccount(String accountName) {
 		// Query for the Account
 		List<Account> accounts = [SELECT Id FROM Account WHERE Name = :accountName];
+        Account upsertAccount = new Account();
 
 		// if the Account exists, update the description
-
+        if (!accounts.isEmpty()) {
+            upsertAccount = accounts.get(0);
+            upsertAccount.Description = 'Updated Account';
+        } else {
+            upsertAccount.Name = accountName;
+            upsertAccount.Description = 'New Account';
+        }   
 		// otherwise, create a new Account and set the description
-
+        upsert upsertAccount;
 		// Upsert the Account
-		return null;
+		return upsertAccount;
 	}
 
     /**
@@ -181,14 +227,18 @@ public with sharing class DMLOperations {
 	 * @param contactsToUpsert List of Contacts to be upserted and linked to accounts.
 	 */
 	public static void upsertAccountsWithContacts(List<Contact> contactsToUpsert) {
+        String accountName = '';
+        Account upsertAccount = new Account();
 		// Loop through each Contact
-
-		// Extract the Account Name from Contact's LastName
-
+        // Extract the Account Name from Contact's LastName
 		// Get the account based on the name or create one if it doesn't exist
-
 		// Link the Contact to its Account using the Account Id
-
+        for (Contact contact : contactsToUpsert) {
+            accountName = contact.lastName;
+            upsertAccount = DMLOperations.upsertAccount(accountName);
+            contact.AccountId = upsertAccount.Id;
+        }
+        upsert contactsToUpsert;
 		// Upsert the Contacts
 	}
 
@@ -198,10 +248,16 @@ public with sharing class DMLOperations {
      * @param leadNames The list of Lead names to be inserted.
      */
     public static void insertAndDeleteLeads(List<String> leadNames) {
+        List<Lead> leads = new List<Lead>();
         // Loop through each Lead name
-
         // Insert the Leads
-
+        for (String lName : leadNames) {
+            Lead newLead = new Lead(LastName=lName);
+            newLead.Company = 'ABC 123 Co';
+            leads.add(newLead);
+        }
+        insert leads;
+        delete leads;
         // Delete the Leads
     }
 
@@ -213,7 +269,17 @@ public with sharing class DMLOperations {
      * @param numOfCases The number of cases to create.
      */
     public static void createAndDeleteCases(String accountId, Integer numOfCases) {
+        Account acc = [SELECT Id FROM Account WHERE Id = :accountId];
+        List<Case> cases = new List<Case>();
+
+        for(Integer i = 0; i < numOfCases; i++) {
+            Case newCase = new Case();
+            newCase.AccountId = acc.Id;
+            cases.add(newCase);
+        }
         // Insert the cases
+        insert cases;
+        delete cases;
 
         // Delete the cases
     }
